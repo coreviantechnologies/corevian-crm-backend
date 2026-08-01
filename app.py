@@ -46,19 +46,33 @@ app = Flask(
 app.secret_key = os.getenv("FLASK_SECRET_KEY", "dev-secret-key")
 
 # ── CORS ──────────────────────────────────────────────────────────────────────
-# Allow requests from local dev AND the production Vercel frontend domain.
+# Allow requests from local dev AND production Vercel frontend domains.
 # supports_credentials=True is required so session cookies work across origins.
+frontend_url_env = os.getenv("FRONTEND_URL", "").rstrip("/")
+
 ALLOWED_ORIGINS = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
-    FRONTEND_URL,
-    "http://corevian-crm-frontend.vercel.app/",
-    "https://crm.coreviantechnologies.com/"
+    "https://localhost:5173",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "https://corevian-crm-frontend.vercel.app",
+    "http://corevian-crm-frontend.vercel.app",
+    "https://crm.coreviantechnologies.com",
+    "http://crm.coreviantechnologies.com",
+    re.compile(r"https://.*\.vercel\.app"),
+    re.compile(r"http://.*\.vercel\.app"),
 ]
+
+if frontend_url_env:
+    ALLOWED_ORIGINS.append(frontend_url_env)
+
 CORS(
     app,
-    resources={r"/api/*": {"origins": ALLOWED_ORIGINS}},
+    resources={r"/*": {"origins": ALLOWED_ORIGINS}},
     supports_credentials=True,
+    allow_headers=["Content-Type", "Authorization", "Accept", "X-Requested-With", "Range"],
+    methods=["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
     expose_headers=["Content-Type", "Content-Disposition", "Content-Length", "Accept-Ranges"],
 )
 

@@ -50,7 +50,7 @@ app.secret_key = os.getenv("FLASK_SECRET_KEY", "dev-secret-key")
 # supports_credentials=True is required so session cookies work across origins.
 frontend_url_env = os.getenv("FRONTEND_URL", "").rstrip("/")
 
-ALLOWED_ORIGINS = [
+ALLOWED_ORIGINS_EXACT = {
     "http://localhost:5173",
     "http://127.0.0.1:5173",
     "https://localhost:5173",
@@ -60,21 +60,57 @@ ALLOWED_ORIGINS = [
     "http://corevian-crm-frontend.vercel.app",
     "https://crm.coreviantechnologies.com",
     "http://crm.coreviantechnologies.com",
+}
+if frontend_url_env:
+    ALLOWED_ORIGINS_EXACT.add(frontend_url_env)
+
+def is_allowed_origin(origin):
+    if not origin:
+        return False
+    origin = origin.rstrip("/")
+    if origin in ALLOWED_ORIGINS_EXACT:
+        return True
+    if origin.endswith(".vercel.app"):
+        return True
+    return False
+
+ALLOWED_ORIGINS = list(ALLOWED_ORIGINS_EXACT) + [
     re.compile(r"https://.*\.vercel\.app"),
     re.compile(r"http://.*\.vercel\.app"),
 ]
 
-if frontend_url_env:
-    ALLOWED_ORIGINS.append(frontend_url_env)
-
 CORS(
     app,
-    resources={r"/*": {"origins": ALLOWED_ORIGINS}},
+    resources={r"/.*": {"origins": ALLOWED_ORIGINS}},
     supports_credentials=True,
     allow_headers=["Content-Type", "Authorization", "Accept", "X-Requested-With", "Range"],
     methods=["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
     expose_headers=["Content-Type", "Content-Disposition", "Content-Length", "Accept-Ranges"],
 )
+
+@app.before_request
+def handle_options_preflight():
+    if request.method == "OPTIONS":
+        response = app.make_default_options_response()
+        origin = request.headers.get("Origin")
+        if origin and is_allowed_origin(origin):
+            response.headers["Access-Control-Allow-Origin"] = origin
+            response.headers["Access-Control-Allow-Credentials"] = "true"
+            response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization, Accept, X-Requested-With, Range"
+            response.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, DELETE, OPTIONS, PATCH"
+            response.headers["Access-Control-Expose-Headers"] = "Content-Type, Content-Disposition, Content-Length, Accept-Ranges"
+        return response
+
+@app.after_request
+def add_cors_headers(response):
+    origin = request.headers.get("Origin")
+    if origin and is_allowed_origin(origin):
+        response.headers["Access-Control-Allow-Origin"] = origin
+        response.headers["Access-Control-Allow-Credentials"] = "true"
+        response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization, Accept, X-Requested-With, Range"
+        response.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, DELETE, OPTIONS, PATCH"
+        response.headers["Access-Control-Expose-Headers"] = "Content-Type, Content-Disposition, Content-Length, Accept-Ranges"
+    return response
 
 # ── Session cookie settings ────────────────────────────────────────────────────
 # Production Vercel apps are cross-site and need SameSite=None + Secure.

@@ -18,3 +18,11 @@ build/
 
 # Vercel
 .vercel
+
+# Virtual environments & test artifacts
+.venv/
+venv/
+.pytest_cache/
+__pycache__/
+htmlcov/
+.coverage

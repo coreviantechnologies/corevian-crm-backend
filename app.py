@@ -869,6 +869,9 @@ def init_database():
     db.hr_salary_transactions.create_index("id", unique=True)
     db.hr_settings.create_index("setting_key", unique=True)
 
+    from ai.conversation_store import ensure_ai_indexes
+    ensure_ai_indexes(db)
+
 
 @app.template_filter("date_or_dash")
 def date_or_dash(value):
@@ -8585,6 +8588,10 @@ def api_vault_logs():
         {"$limit": 100},
     ]))
     return jsonify(json_ready({"logs": logs}))
+
+
+from ai.routes import ai_bp
+app.register_blueprint(ai_bp)
 
 
 if __name__ == "__main__":
